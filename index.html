@@ -3,14 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#172b20" />
+    <meta name="theme-color" content="#14261a" />
+    <meta name="description" content="花园防线：带完整音效、配乐与动画的植物塔防游戏。" />
     <title>花园防线 · 成长战役</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
+    <div id="loading" class="loading" aria-live="polite">
+      <div class="loading-seed"></div>
+      <strong>花园防线</strong>
+      <small>正在布置花园……</small>
+    </div>
     <div id="app">
       <header class="topbar">
         <div class="brand">
-          <span>✿</span>
+          <img class="brand-icon" alt="" />
           <div><strong>花园防线</strong><small>GARDEN DEFENSE</small></div>
         </div>
         <div class="level-heading">
@@ -25,6 +37,24 @@
         </div>
         <button id="map-button" class="text-button" type="button">
           关卡地图
+        </button>
+        <button
+          id="sound-button"
+          class="icon-button"
+          type="button"
+          aria-label="静音"
+          title="静音 (M)"
+        >
+          🔊
+        </button>
+        <button
+          id="settings-button"
+          class="icon-button"
+          type="button"
+          aria-label="设置"
+          title="设置"
+        >
+          ⚙
         </button>
         <button
           id="pause-button"
@@ -62,10 +92,18 @@
             aria-label="关卡出场进度"
           ></progress>
         </div>
-        <canvas
-          id="game"
-          aria-label="花园战场：选择卡牌后点击草坪格子种植"
-        ></canvas>
+        <div class="stage">
+          <canvas
+            id="game"
+            aria-label="花园战场：选择卡牌后点击草坪格子种植"
+          ></canvas>
+          <div id="announce" class="announce" aria-live="polite">
+            <strong></strong><small></small>
+          </div>
+          <div class="pause-veil" aria-hidden="true">
+            <strong>已暂停</strong><small>按空格或 ▶ 继续</small>
+          </div>
+        </div>
         <div class="battle-tools">
           <button type="button" data-mode="upgrade">
             ↑ 升级植物 <small>最高 Lv.3</small></button
@@ -73,7 +111,7 @@
             ♧ 铲除回收 <small>返还 50%</small></button
           ><button type="button" data-mode="support">
             ✹ 支援轰炸 <small id="support-status">50 ☀</small></button
-          ><span>空格 暂停 / 继续</span>
+          ><span>空格 暂停 · 1–9 选牌 · M 静音</span>
         </div>
         <div class="hint"></div>
       </main>
@@ -87,11 +125,45 @@
       >
         <span class="eyebrow">GARDEN DEFENSE · 战斗结算</span>
         <h1 id="message-title">花园安全</h1>
+        <div id="message-stars" class="message-stars"></div>
         <p id="message-copy"></p>
         <button id="message-restart" type="button">进入下一关 →</button
         ><button id="message-map" class="secondary" type="button">
           关卡地图
         </button>
+      </section>
+      <section
+        id="settings"
+        class="settings hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+      >
+        <div class="settings-panel">
+          <span class="eyebrow">SETTINGS</span>
+          <h2 id="settings-title">声音与画面</h2>
+          <label
+            >背景音乐<input
+              id="music-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+          /></label>
+          <label
+            >音效<input id="sfx-volume" type="range" min="0" max="100" step="1"
+          /></label>
+          <label
+            >画质
+            <select id="quality">
+              <option value="auto">自动</option>
+              <option value="high">高 · 泛光与高分辨率</option>
+              <option value="low">流畅 · 适合低配设备</option>
+            </select></label
+          >
+          <p>所有音乐与音效均由浏览器实时合成。按 M 可随时静音。</p>
+          <button id="settings-close" type="button">完成</button>
+        </div>
       </section>
       <section
         id="campaign"
@@ -112,8 +184,11 @@
             </button>
           </div>
           <div class="campaign-meta">
-            <span id="campaign-rank"></span
-            ><label
+            <div class="rank-block">
+              <span id="campaign-rank"></span>
+              <span class="rank-bar"><i id="rank-fill"></i></span>
+            </div>
+            <label
               >难度
               <select id="difficulty">
                 <option value="relaxed">休闲 · 额外阳光 / 更弱敌人</option>

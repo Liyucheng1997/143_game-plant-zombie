@@ -23,7 +23,7 @@ await page.route("**/src/main.js*", async (route) => {
     response,
     body:
       source +
-      "\nwindow.testGame = { state, plantAt, resetGame, update, spawnZombie, killZombie, useTool, endGame, syncUi, render, camera, renderer, board, cellToWorld, getProgress: () => progress, setProgress: p => { progress = sanitizeProgress(p); }, stop: () => renderer.setAnimationLoop(null) };",
+      "\nwindow.testGame = { state, plantAt, resetGame, update, spawnZombie, killZombie, hurtZombie, useTool, endGame, syncUi, render, camera, renderer, board, cellToWorld, audio, fx, settings, getProgress: () => progress, setProgress: p => { progress = sanitizeProgress(p); }, stop: () => renderer.setAnimationLoop(null) };",
   });
 });
 try {
@@ -35,7 +35,25 @@ try {
   assert.equal(await page.locator(".level-card:disabled").count(), 5);
   assert.equal(await page.locator(".seed-card").count(), 9);
   assert.equal(await page.locator(".enemy-entry").count(), 6);
+  assert.ok(
+    await page.evaluate(() =>
+      [...document.querySelectorAll(".seed-card img")].every((img) => img.src.startsWith("data:image/png")),
+    ),
+  );
   await page.locator('[data-level="1"]').click();
+  // The click is the user gesture that unlocks synthesized audio.
+  assert.equal(await page.evaluate(() => Boolean(window.testGame.audio.ctx)), true);
+  await page.locator("#sound-button").click();
+  assert.equal(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("garden-defense-settings-v1")).muted),
+    true,
+  );
+  await page.locator("#sound-button").click();
+  assert.equal(await page.evaluate(() => window.testGame.settings.muted), false);
+  await page.locator("#settings-button").click();
+  assert.equal(await page.evaluate(() => window.testGame.state.paused), true);
+  await page.locator("#settings-close").click();
+  assert.equal(await page.evaluate(() => window.testGame.state.paused), false);
   const cell = async (row, col) =>
     page.evaluate(
       ({ row, col }) => {
@@ -216,6 +234,25 @@ try {
   });
   for (const [name, works] of Object.entries(mechanics))
     assert.equal(works, true, name);
+  // Presentation: armour and limbs fall off, corpses are cleaned up on reset.
+  const visuals = await page.evaluate(() => {
+    const g = window.testGame;
+    g.setProgress({ stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });
+    g.state.level = 4;
+    g.resetGame();
+    g.state.spawned = 1;
+    g.spawnZombie();
+    const bucket = g.state.zombies.at(-1);
+    g.hurtZombie(bucket, bucket.armorHp + 1);
+    const armorDropped = bucket.type === "bucket" && bucket.armorLost === true;
+    g.hurtZombie(bucket, (bucket.maxHp - bucket.armorHp) * 0.6);
+    const armDropped = bucket.armLost === true;
+    g.killZombie(bucket);
+    const corpse = g.fx.items.length > 0;
+    g.resetGame();
+    return { armorDropped, armDropped, corpse, cleaned: g.fx.items.length === 0 };
+  });
+  for (const [name, works] of Object.entries(visuals)) assert.equal(works, true, name);
   // Clear every configured wave, verify quota exhaustion and final boss spawn.
   const campaign = await page.evaluate(() => {
     const g = window.testGame;

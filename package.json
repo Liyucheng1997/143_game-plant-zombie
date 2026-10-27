@@ -1,6 +1,6 @@
 {
   "name": "garden-defense-three",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/rules.test.js",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:audio": "node tests/audio.mjs"
   },
   "dependencies": {
     "three": "^0.165.0",
