@@ -2,221 +2,23 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#14261a" />
-    <meta name="description" content="花园防线：带完整音效、配乐与动画的植物塔防游戏。" />
-    <title>花园防线 · 成长战役</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1026" />
+    <meta name="description" content="浮屿夜歌：在漂浮的岛屿上重塑地形、组合元素，守住心树直到天亮的 3D 策略游戏。" />
+    <title>浮屿夜歌</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7L4 23V9z' fill='%231b2d66'/%3E%3Cpath d='M16 8c5 4 5 11 0 16-5-5-5-12 0-16z' fill='%23ffb340'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <div id="loading" class="loading" aria-live="polite">
-      <div class="loading-seed"></div>
-      <strong>花园防线</strong>
-      <small>正在布置花园……</small>
+    <canvas id="view" aria-label="浮屿战场"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="ui"></div>
+    <div id="loading" role="status">
+      <div class="seed"><i></i><i></i><i></i></div>
+      <h1>浮屿夜歌</h1>
+      <div class="load-bar"><i></i></div>
+      <p>正在唤醒芽灵</p>
     </div>
-    <div id="app">
-      <header class="topbar">
-        <div class="brand">
-          <img class="brand-icon" alt="" />
-          <div><strong>花园防线</strong><small>GARDEN DEFENSE</small></div>
-        </div>
-        <div class="level-heading">
-          <strong id="level-label">1 · 晨光小院</strong
-          ><small id="rank-label">见习园丁</small>
-        </div>
-        <div class="meter sun-meter">
-          <span class="sun-icon"></span><strong id="sun-count">550</strong>
-        </div>
-        <div class="meter wave-meter">
-          <span>波次</span><strong id="wave-count">1/2</strong>
-        </div>
-        <button id="map-button" class="text-button" type="button">
-          关卡地图
-        </button>
-        <button
-          id="sound-button"
-          class="icon-button"
-          type="button"
-          aria-label="静音"
-          title="静音 (M)"
-        >
-          🔊
-        </button>
-        <button
-          id="settings-button"
-          class="icon-button"
-          type="button"
-          aria-label="设置"
-          title="设置"
-        >
-          ⚙
-        </button>
-        <button
-          id="pause-button"
-          class="icon-button"
-          type="button"
-          aria-label="暂停"
-          title="暂停"
-        >
-          <span id="pause-icon">II</span>
-        </button>
-        <button
-          id="restart-button"
-          class="icon-button"
-          type="button"
-          aria-label="重开本关"
-          title="重开本关"
-        >
-          ↻
-        </button>
-      </header>
-      <aside class="arsenal">
-        <div class="arsenal-heading">
-          <span>植物军械库</span><small>种植 · 搭配 · 升级</small>
-        </div>
-        <div class="seed-tray" aria-label="植物卡牌"></div>
-        <div class="arsenal-footer">阳光自动收集 · 击败敌人获得补给</div>
-      </aside>
-      <main class="battlefield">
-        <div class="battle-banner">
-          <span id="battle-status">准备布阵</span
-          ><progress
-            id="wave-progress"
-            max="1"
-            value="0"
-            aria-label="关卡出场进度"
-          ></progress>
-        </div>
-        <div class="stage">
-          <canvas
-            id="game"
-            aria-label="花园战场：选择卡牌后点击草坪格子种植"
-          ></canvas>
-          <div id="announce" class="announce" aria-live="polite">
-            <strong></strong><small></small>
-          </div>
-          <div class="pause-veil" aria-hidden="true">
-            <strong>已暂停</strong><small>按空格或 ▶ 继续</small>
-          </div>
-        </div>
-        <div class="battle-tools">
-          <button type="button" data-mode="upgrade">
-            ↑ 升级植物 <small>最高 Lv.3</small></button
-          ><button type="button" data-mode="shovel">
-            ♧ 铲除回收 <small>返还 50%</small></button
-          ><button type="button" data-mode="support">
-            ✹ 支援轰炸 <small id="support-status">50 ☀</small></button
-          ><span>空格 暂停 · 1–9 选牌 · M 静音</span>
-        </div>
-        <div class="hint"></div>
-      </main>
-      <section
-        id="message"
-        class="message hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="message-title"
-        aria-live="polite"
-      >
-        <span class="eyebrow">GARDEN DEFENSE · 战斗结算</span>
-        <h1 id="message-title">花园安全</h1>
-        <div id="message-stars" class="message-stars"></div>
-        <p id="message-copy"></p>
-        <button id="message-restart" type="button">进入下一关 →</button
-        ><button id="message-map" class="secondary" type="button">
-          关卡地图
-        </button>
-      </section>
-      <section
-        id="settings"
-        class="settings hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-      >
-        <div class="settings-panel">
-          <span class="eyebrow">SETTINGS</span>
-          <h2 id="settings-title">声音与画面</h2>
-          <label
-            >背景音乐<input
-              id="music-volume"
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-          /></label>
-          <label
-            >音效<input id="sfx-volume" type="range" min="0" max="100" step="1"
-          /></label>
-          <label
-            >画质
-            <select id="quality">
-              <option value="auto">自动</option>
-              <option value="high">高 · 泛光与高分辨率</option>
-              <option value="low">流畅 · 适合低配设备</option>
-            </select></label
-          >
-          <p>所有音乐与音效均由浏览器实时合成。按 M 可随时静音。</p>
-          <button id="settings-close" type="button">完成</button>
-        </div>
-      </section>
-      <section
-        id="campaign"
-        class="campaign hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="campaign-title"
-      >
-        <div class="campaign-panel">
-          <div class="campaign-heading">
-            <div>
-              <span class="eyebrow">THE GARDEN CAMPAIGN</span>
-              <h1 id="campaign-title">让小花园，长出大防线。</h1>
-              <p>6 道防线 · 9 种植物 · 从见习园丁到花园传奇</p>
-            </div>
-            <button id="map-close" class="text-button" type="button">
-              返回战场 ×
-            </button>
-          </div>
-          <div class="campaign-meta">
-            <div class="rank-block">
-              <span id="campaign-rank"></span>
-              <span class="rank-bar"><i id="rank-fill"></i></span>
-            </div>
-            <label
-              >难度
-              <select id="difficulty">
-                <option value="relaxed">休闲 · 额外阳光 / 更弱敌人</option>
-                <option value="standard">标准 · 策略挑战</option></select
-              ><small>选择关卡或重开时生效</small></label
-            >
-          </div>
-          <div id="level-grid" class="level-grid"></div>
-          <div class="field-guide">
-            <strong>作战手册</strong>
-            <p>
-              ① 先种向日花供给阳光，按行预告部署射手。②
-              前排坚果挡住敌人，寒冰争取输出时间。③ 波间有 12 秒整备与 75
-              阳光。每行割草机可救场一次。
-            </p>
-            <p>
-              无割草机消耗获 3 星，消耗 1–2 台获 2 星，其余获 1
-              星。升级植物恢复生命，并强化火力或生产；通关后解锁新卡牌，晋级提供永久阳光和伤害加成。
-            </p>
-            <details>
-              <summary>查看僵尸图鉴与应对方式</summary>
-              <div id="enemy-guide"></div>
-            </details>
-          </div>
-          <p id="save-note" class="save-note"></p>
-        </div>
-      </section>
-    </div>
+    <noscript>需要启用 JavaScript 才能游玩。</noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

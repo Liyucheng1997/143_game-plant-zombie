@@ -1,6 +1,6 @@
 {
-  "name": "garden-defense-three",
-  "version": "1.2.0",
+  "name": "skyroot-nocturne",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/rules.test.js",
+    "test:balance": "node tests/balance.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:audio": "node tests/audio.mjs"
   },

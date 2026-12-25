@@ -88,8 +88,8 @@ export function compileSong(def) {
   return { steps, total, stepDur: 60 / def.bpm / 4, swing: def.swing ?? 0 };
 }
 
-const SETTINGS_KEY = "garden-defense-settings-v1";
-const defaults = { music: 0.6, sfx: 0.8, muted: false, quality: "auto" };
+const SETTINGS_KEY = "skyroot-settings-v1";
+const defaults = { music: 0.55, sfx: 0.75, muted: false, quality: "auto", shake: true, numbers: true, lens: true };
 export function loadSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY));
@@ -108,13 +108,9 @@ export function saveSettings(settings) {
 
 // Minimum seconds between two plays of one sound, to keep big fights legible.
 const THROTTLE = {
-  shoot: 0.045, snowShoot: 0.05, lob: 0.08, hit: 0.03, iceHit: 0.04,
-  melonHit: 0.06, metal: 0.05, cone: 0.05, zap: 0.08, explode: 0.1,
-  airstrike: 0.3, sunSpawn: 0.15, sun: 0.04, groan: 1.1, chomp: 0.11,
-  gulp: 0.15, die: 0.06, limb: 0.08, armorOff: 0.1, slam: 0.2, heal: 0.4,
-  mower: 0.3, plant: 0.05, dig: 0.1, upgrade: 0.1, click: 0.03,
-  select: 0.03, invalid: 0.15, horn: 1, tick: 0.2, go: 0.5, star: 0.1,
-  thunder: 1, spike: 0.12, fuse: 0.3, splash: 0.05,
+  thorn: 0.05, hit: 0.045, clank: 0.06, tide: 0.09, splash: 0.08, frost: 0.14, flame: 0.16, zap: 0.08, shock: 0.12, mortar: 0.1, puff: 0.09, gale: 0.25,
+  smash: 0.14, rail: 0.12, thunder: 0.12, focus: 0.5, dew: 0.09, explode: 0.09, freeze: 0.1, shatter: 0.09, steam: 0.14, saw: 0.16, bite: 0.1, heal: 0.4,
+  spawn: 0.3, break: 0.05, breakbig: 0.09, leak: 0.15, slam: 0.3, toll: 0.5, lance: 0.12, roar: 0.6, boss: 1, click: 0.03, select: 0.03, invalid: 0.15,
 };
 
 export class AudioEngine {
@@ -125,7 +121,7 @@ export class AudioEngine {
     this.song = null;
     this.wantedSong = null;
     this.intensity = 0;
-    this.sunCombo = { time: -1, step: 0 };
+    this.dewCombo = { time: -1, step: 0 };
   }
 
   unlock() {
@@ -348,7 +344,7 @@ export class AudioEngine {
   #out(x) {
     if (x == null || !this.ctx.createStereoPanner) return this.sfxGain;
     const pan = this.ctx.createStereoPanner();
-    pan.pan.value = Math.max(-0.75, Math.min(0.75, x / 7.5));
+    pan.pan.value = Math.max(-0.75, Math.min(0.75, x / 15));
     pan.connect(this.sfxGain);
     window.setTimeout(() => pan.disconnect(), 3000);
     return pan;
@@ -472,227 +468,241 @@ export class AudioEngine {
     const r = (a, b) => a + Math.random() * (b - a);
     const tone = (opts) => this.#tone({ t, dest: out, ...opts });
     const noise = (opts) => this.#noise({ t, dest: out, ...opts });
+    const chime = (list, gap, v, d = 0.4, octave = 1) =>
+      list.forEach((m, i) => {
+        tone({ t: t + i * gap, f: midiToHz(m) * octave, d, v });
+        tone({ t: t + i * gap, f: midiToHz(m) * octave * 2.01, d: d * 0.5, v: v * 0.3 });
+      });
     switch (name) {
-      case "shoot":
-        tone({ f: r(560, 640), f2: 180, d: 0.09, v: 0.22 });
-        noise({ d: 0.03, v: 0.12, f: 2200, q: 0.8 });
+      // Wardens
+      case "thorn":
+        tone({ type: "triangle", f: r(520, 640), f2: 210, d: 0.07, v: 0.13 });
+        noise({ d: 0.05, v: 0.09, f: 3400, f2: 1500, q: 1.2 });
         break;
-      case "snowShoot":
-        tone({ f: r(820, 900), f2: 300, d: 0.1, v: 0.16 });
-        noise({ d: 0.12, v: 0.1, type: "highpass", f: 5000 });
+      case "rail":
+        tone({ type: "sawtooth", f: 420, f2: 70, d: 0.2, v: 0.12 });
+        noise({ d: 0.22, v: 0.2, f: 2600, f2: 400, q: 0.8 });
         break;
-      case "lob":
-        noise({ a: 0.05, d: 0.25, v: 0.16, f: 500, f2: 1800, q: 1.4 });
-        tone({ type: "triangle", f: 160, f2: 90, d: 0.14, v: 0.25 });
+      case "dew": {
+        const now = this.ctx.currentTime;
+        const c = this.dewCombo;
+        c.step = now - c.time < 1.2 ? (c.step + 1) % 6 : 0;
+        c.time = now;
+        chime([[74, 81], [77, 84], [79, 86], [81, 89], [84, 91], [86, 93]][c.step], 0.09, 0.075, 0.9);
         break;
-      case "hit":
-        noise({ d: 0.07, v: 0.32, f: r(900, 1300), q: 1.2 });
-        tone({ f: r(220, 260), f2: 90, d: 0.07, v: 0.25 });
+      }
+      case "tide":
+        tone({ f: r(210, 250), f2: 520, a: 0.012, d: 0.12, v: 0.15 });
+        noise({ d: 0.1, v: 0.07, f: 1200, f2: 2600, q: 1.4 });
         break;
-      case "iceHit":
-        noise({ d: 0.06, v: 0.2, f: 1500, q: 1 });
-        tone({ type: "triangle", f: r(2400, 2800), d: 0.18, v: 0.11 });
-        tone({ type: "triangle", f: r(3500, 3900), d: 0.12, v: 0.05 });
+      case "splash":
+        noise({ d: 0.2, v: 0.15, f: 2400, f2: 600, q: 0.7 });
+        tone({ f: r(500, 760), f2: 1100, d: 0.05, v: 0.05 });
         break;
-      case "melonHit":
-        noise({ d: 0.22, v: 0.45, type: "lowpass", f: 1400, f2: 200, q: 0.7 });
-        tone({ f: 110, f2: 45, d: 0.25, v: 0.45 });
+      case "smash":
+        tone({ f: 105, f2: 38, d: 0.28, v: 0.42 });
+        noise({ d: 0.2, v: 0.24, type: "lowpass", f: 900, f2: 160 });
         break;
-      case "metal":
-        for (const [f, v] of [[540, 0.09], [1235, 0.07], [2011, 0.05], [3110, 0.03]])
-          tone({ type: "triangle", f: f * r(0.97, 1.03), d: r(0.2, 0.32), v });
-        noise({ d: 0.04, v: 0.15, type: "highpass", f: 3000 });
+      case "frost":
+        for (let i = 0; i < 4; i++) tone({ t: t + i * 0.035, type: "triangle", f: r(1900, 3600), d: 0.3, v: 0.028 });
+        noise({ a: 0.04, d: 0.32, v: 0.05, type: "highpass", f: 5200 });
         break;
-      case "cone":
-        tone({ type: "triangle", f: r(330, 380), f2: 210, d: 0.08, v: 0.22 });
-        noise({ d: 0.05, v: 0.15, f: 700, q: 2 });
+      case "flame":
+        noise({ a: 0.06, d: 0.3, v: 0.12, type: "lowpass", f: r(700, 1000), f2: 300, q: 0.6 });
+        noise({ a: 0.03, d: 0.16, v: 0.03, f: 3600, q: 1 });
         break;
-      case "zap": {
-        noise({ d: 0.22, v: 0.25, type: "highpass", f: 2500 });
-        const osc = tone({ type: "sawtooth", f: 110, d: 0.24, v: 0.12 });
+      case "zap":
+      case "shock": {
+        noise({ d: 0.14, v: 0.12, type: "highpass", f: 3000 });
+        const osc = tone({ type: "sawtooth", f: name === "shock" ? 170 : 120, d: 0.16, v: 0.07 });
         const lfo = this.ctx.createOscillator();
         const depth = this.ctx.createGain();
         lfo.type = "square";
-        lfo.frequency.value = 37;
-        depth.gain.value = 900;
+        lfo.frequency.value = r(38, 60);
+        depth.gain.value = 800;
         lfo.connect(depth).connect(osc.frequency);
         lfo.start(t);
-        lfo.stop(t + 0.3);
-        tone({ type: "square", f: r(1600, 2200), f2: 400, d: 0.12, v: 0.05 });
+        lfo.stop(t + 0.25);
+        if (name === "shock") tone({ f: 1760, f2: 440, d: 0.18, v: 0.06 });
         break;
       }
+      case "thunder":
+        noise({ d: 0.05, v: 0.35, type: "highpass", f: 1600 });
+        noise({ a: 0.01, d: 0.9, v: 0.3, type: "lowpass", f: 1200, f2: 80, q: 0.5 });
+        tone({ f: 70, f2: 32, d: 0.6, v: 0.3 });
+        break;
+      case "mortar":
+        tone({ f: 190, f2: 74, d: 0.16, v: 0.32 });
+        noise({ d: 0.12, v: 0.12, f: 520, q: 1 });
+        break;
+      case "puff":
+        noise({ a: 0.02, d: 0.34, v: 0.18, type: "lowpass", f: 1100, f2: 240, q: 0.6 });
+        break;
+      case "gale":
+        noise({ a: 0.12, d: 0.55, v: 0.17, f: 420, f2: 1700, q: 1.6 });
+        break;
+      case "focus":
+        tone({ f: 660, f2: 1320, a: 0.12, d: 0.4, v: 0.035 });
+        break;
+      // Reactions
+      case "freeze":
+        chime([93, 98, 101], 0.03, 0.05, 0.3);
+        noise({ d: 0.08, v: 0.1, type: "highpass", f: 4200 });
+        break;
+      case "shatter":
+        noise({ d: 0.18, v: 0.26, type: "highpass", f: 2600 });
+        for (let i = 0; i < 6; i++) tone({ t: t + r(0, 0.12), type: "triangle", f: r(2100, 5200), d: r(0.08, 0.22), v: 0.045 });
+        break;
+      case "steam":
+        noise({ a: 0.03, d: 0.4, v: 0.13, type: "highpass", f: 2800, f2: 5600 });
+        break;
       case "explode":
-        tone({ f: 120, f2: 30, a: 0.005, d: 0.9, v: 0.8 });
-        noise({ a: 0.005, d: 1.1, v: 0.7, type: "lowpass", f: 3200, f2: 120, q: 0.6 });
-        noise({ d: 0.08, v: 0.4, type: "highpass", f: 2000 });
+        tone({ f: 130, f2: 34, a: 0.004, d: 0.5, v: 0.5 });
+        noise({ a: 0.004, d: 0.6, v: 0.4, type: "lowpass", f: 2600, f2: 140, q: 0.6 });
         break;
-      case "airstrike":
-        tone({ type: "sine", f: 2200, f2: 500, a: 0.02, d: 0.7, v: 0.1 });
-        window.setTimeout(() => this.play("explode", o), 700);
+      // Rusttide
+      case "hit":
+        noise({ d: 0.05, v: 0.13, f: r(1100, 1700), q: 1.3 });
+        tone({ type: "triangle", f: r(300, 380), f2: 150, d: 0.05, v: 0.09 });
         break;
-      case "fuse":
-        noise({ a: 0.05, d: 0.9, v: 0.12, type: "highpass", f: 4000, f2: 7000 });
-        tone({ type: "square", f: 220, f2: 880, a: 0.02, d: 0.9, v: 0.05 });
+      case "clank":
+        for (const [f, v] of [[610, 0.055], [1390, 0.045], [2270, 0.03]]) tone({ type: "triangle", f: f * r(0.94, 1.06), d: r(0.14, 0.24), v });
+        noise({ d: 0.03, v: 0.09, type: "highpass", f: 3200 });
         break;
-      case "sunSpawn":
-        tone({ f: 1320, d: 0.5, v: 0.05, a: 0.04 });
-        tone({ f: 1980, d: 0.4, v: 0.03, a: 0.06 });
+      case "spawn":
+        tone({ type: "sawtooth", f: 85, f2: 140, a: 0.08, d: 0.28, v: 0.045 });
+        for (let i = 0; i < 3; i++) noise({ t: t + i * 0.06, d: 0.02, v: 0.09, f: 2600, q: 4 });
         break;
-      case "sun": {
-        const now = this.ctx.currentTime;
-        const combo = this.sunCombo;
-        combo.step = now - combo.time < 0.9 ? Math.min(combo.step + 1, 7) : 0;
-        combo.time = now;
-        const scale = [0, 2, 4, 7, 9, 12, 14, 16];
-        const f = midiToHz(84 + scale[combo.step]);
-        tone({ f, d: 0.35, v: 0.14 });
-        tone({ f: f * 1.5, t: t + 0.06, d: 0.35, v: 0.09 });
-        tone({ type: "triangle", f: f * 2, t: t + 0.06, d: 0.2, v: 0.04 });
+      case "saw": {
+        const osc = tone({ type: "sawtooth", f: r(330, 400), d: 0.17, v: 0.055 });
+        osc.detune.value = r(-40, 40);
+        noise({ d: 0.16, v: 0.12, f: 3200, q: 2.4 });
         break;
       }
-      case "groan": {
-        const base = o.pitch ?? r(95, 130);
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(r(500, 700), t);
-        filter.frequency.linearRampToValueAtTime(r(300, 420), t + 1);
-        filter.Q.value = 3;
-        filter.connect(out);
-        const osc = this.#tone({ type: "sawtooth", f: base * 1.15, f2: base * 0.82, t, a: 0.25, d: 0.8, v: 0.75, dest: filter });
-        const lfo = this.ctx.createOscillator();
-        const depth = this.ctx.createGain();
-        lfo.frequency.value = r(5, 7);
-        depth.gain.value = base * 0.05;
-        lfo.connect(depth).connect(osc.frequency);
-        lfo.start(t);
-        lfo.stop(t + 1.1);
+      case "bite":
+        noise({ d: 0.05, v: 0.15, f: 1300, q: 2 });
+        tone({ type: "square", f: 170, f2: 90, d: 0.06, v: 0.05 });
         break;
-      }
-      case "chomp":
-        noise({ d: 0.06, v: 0.3, f: r(700, 1000), q: 2.5 });
-        tone({ f: r(130, 160), f2: 70, d: 0.08, v: 0.25 });
-        noise({ t: t + 0.07, d: 0.04, v: 0.12, f: 2500, q: 3 });
+      case "break":
+        noise({ d: 0.12, v: 0.18, f: 1800, f2: 500, q: 0.9 });
+        for (let i = 0; i < 3; i++) tone({ t: t + i * 0.045, type: "triangle", f: r(700, 1900), d: 0.1, v: 0.05 });
         break;
-      case "gulp":
-        tone({ f: 420, f2: 120, a: 0.01, d: 0.22, v: 0.3 });
-        tone({ t: t + 0.18, f: 300, f2: 80, d: 0.2, v: 0.25 });
-        break;
-      case "die":
-        tone({ f: 160, f2: 50, d: 0.25, v: 0.3 });
-        noise({ d: 0.15, v: 0.2, type: "lowpass", f: 900 });
-        break;
-      case "limb":
-        tone({ type: "triangle", f: 260, f2: 90, d: 0.1, v: 0.2 });
-        noise({ d: 0.05, v: 0.15, f: 1200, q: 2 });
-        break;
-      case "armorOff":
-        tone({ type: "triangle", f: 700, f2: 300, d: 0.25, v: 0.22 });
-        tone({ t: t + 0.25, type: "triangle", f: 500, f2: 380, d: 0.15, v: 0.08 });
-        break;
-      case "slam":
-        tone({ f: 80, f2: 28, d: 0.6, v: 0.7 });
-        noise({ d: 0.4, v: 0.5, type: "lowpass", f: 600, f2: 100 });
+      case "breakbig":
+        tone({ f: 120, f2: 44, d: 0.32, v: 0.32 });
+        noise({ d: 0.3, v: 0.25, type: "lowpass", f: 1800, f2: 260 });
+        for (let i = 0; i < 5; i++) tone({ t: t + i * 0.06, type: "triangle", f: r(400, 1500), d: 0.16, v: 0.055 });
         break;
       case "heal":
-        for (let i = 0; i < 3; i++)
-          tone({ t: t + i * 0.07, f: midiToHz(79 + i * 4), d: 0.25, v: 0.11 });
+        chime([76, 80, 83], 0.07, 0.05, 0.3);
         break;
-      case "mower": {
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = 900;
-        filter.connect(out);
-        const osc = this.#tone({ type: "sawtooth", f: 55, f2: 95, t, a: 0.15, d: 2.2, v: 0.32, dest: filter });
-        const lfo = this.ctx.createOscillator();
-        const depth = this.ctx.createGain();
-        lfo.frequency.value = 22;
-        depth.gain.value = 18;
-        lfo.connect(depth).connect(osc.frequency);
-        lfo.start(t);
-        lfo.stop(t + 2.4);
-        noise({ a: 0.1, d: 2.1, v: 0.1, f: 1800, q: 0.6 });
+      case "leak":
+        tone({ f: 220, f2: 55, a: 0.01, d: 0.7, v: 0.45 });
+        chime([62, 61], 0.16, 0.12, 0.6);
         break;
-      }
-      case "plant":
-        tone({ f: 190, f2: 70, d: 0.12, v: 0.42 });
-        noise({ d: 0.12, v: 0.2, type: "lowpass", f: 1600, f2: 300 });
-        tone({ t: t + 0.05, type: "triangle", f: 660, f2: 990, d: 0.08, v: 0.05 });
+      case "slam":
+        tone({ f: 88, f2: 26, d: 0.8, v: 0.75 });
+        noise({ d: 0.55, v: 0.45, type: "lowpass", f: 700, f2: 90 });
         break;
-      case "dig":
-        noise({ a: 0.02, d: 0.18, v: 0.3, f: 1100, f2: 600, q: 1.5 });
-        noise({ t: t + 0.16, a: 0.01, d: 0.12, v: 0.2, f: 900, q: 1.5 });
+      case "toll":
+        for (const [k, v, d] of [[1, 0.2, 3], [2.02, 0.11, 2.2], [2.76, 0.09, 1.7], [4.1, 0.05, 1.1], [5.4, 0.035, 0.7]]) tone({ f: 98 * k, a: 0.006, d, v });
         break;
-      case "upgrade":
-        for (let i = 0; i < 5; i++)
-          tone({ t: t + i * 0.055, f: midiToHz(72 + [0, 4, 7, 12, 16][i]), d: 0.25, v: 0.09 });
-        noise({ a: 0.1, d: 0.3, v: 0.05, type: "highpass", f: 6000 });
+      case "lance":
+        tone({ type: "sawtooth", f: 1500, f2: 130, d: 0.42, v: 0.13 });
+        noise({ d: 0.4, v: 0.26, f: 2400, f2: 300, q: 0.7 });
         break;
-      case "spike":
-        tone({ type: "triangle", f: r(1400, 1700), d: 0.06, v: 0.05 });
-        noise({ d: 0.03, v: 0.08, type: "highpass", f: 4000 });
-        break;
-      case "splash":
-        noise({ d: 0.05, v: 0.05, type: "highpass", f: 5000 });
-        break;
-      case "click":
-        tone({ type: "triangle", f: 900, f2: 600, d: 0.04, v: 0.22 });
-        break;
-      case "select":
-        tone({ type: "triangle", f: 660, d: 0.06, v: 0.15 });
-        tone({ t: t + 0.045, type: "triangle", f: 990, d: 0.08, v: 0.08 });
-        break;
-      case "invalid":
-        tone({ type: "square", f: 140, d: 0.12, v: 0.07 });
-        tone({ t: t + 0.09, type: "square", f: 110, d: 0.14, v: 0.07 });
-        break;
-      case "horn": {
-        // Brass swell announcing a wave.
+      case "roar": {
         const filter = this.ctx.createBiquadFilter();
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(300, t);
-        filter.frequency.linearRampToValueAtTime(2400, t + 0.6);
-        filter.frequency.linearRampToValueAtTime(800, t + 1.6);
+        filter.frequency.linearRampToValueAtTime(1700, t + 0.3);
+        filter.frequency.linearRampToValueAtTime(220, t + 1.2);
         filter.connect(out);
-        for (const midi of o.final ? [50, 57, 62, 65] : [50, 57, 62]) {
-          for (const detune of [-8, 8]) {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = "sawtooth";
-            osc.frequency.value = midiToHz(midi);
-            osc.detune.value = detune;
-            gain.gain.setValueAtTime(0.0001, t);
-            gain.gain.exponentialRampToValueAtTime(0.06, t + 0.35);
-            gain.gain.setValueAtTime(0.06, t + 1.1);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
-            osc.connect(gain).connect(filter);
-            osc.start(t);
-            osc.stop(t + 1.8);
-          }
-        }
-        for (let i = 0; i < 6; i++) this.#drum("t", t + i * 0.07, 0.5, out);
-        this.#drum("k", t + 0.45, 0.9, out);
+        for (const f of [58, 61, 87]) this.#tone({ type: "sawtooth", f, f2: f * 0.7, t, a: 0.12, d: 1.2, v: 0.16, dest: filter });
+        noise({ a: 0.1, d: 0.9, v: 0.15, f: 500, q: 0.8 });
         break;
       }
-      case "tick":
-        tone({ type: "triangle", f: 1100, d: 0.07, v: 0.14 });
+      case "boss":
+      case "nightfall": {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(240, t);
+        filter.frequency.linearRampToValueAtTime(2000, t + 0.7);
+        filter.frequency.linearRampToValueAtTime(400, t + 2);
+        filter.connect(out);
+        for (const m of name === "boss" ? [36, 43, 48, 51, 54] : [38, 45, 50, 57]) this.#tone({ type: "sawtooth", f: midiToHz(m), t, a: 0.5, d: 1.5, v: 0.07, dest: filter });
+        this.#drum("k", t + 0.02, 0.9, out);
+        this.#drum("t", t + 0.5, 0.7, out);
+        this.#drum("t", t + 0.72, 0.8, out);
+        this.#drum("k", t + 0.95, 1, out);
         break;
-      case "go":
-        tone({ type: "triangle", f: 660, d: 0.15, v: 0.12 });
-        tone({ type: "triangle", f: 990, t: t + 0.08, d: 0.3, v: 0.12 });
-        this.#drum("k", t, 0.8, out);
-        this.#drum("c", t + 0.08, 0.8, out);
+      }
+      case "bossdie":
+        tone({ f: 100, f2: 24, d: 1.8, v: 0.7 });
+        noise({ a: 0.01, d: 1.8, v: 0.45, type: "lowpass", f: 2400, f2: 80 });
+        chime([62, 69, 74, 78, 81], 0.16, 0.07, 1.2);
+        break;
+      // Garden
+      case "plant":
+        tone({ f: 170, f2: 80, d: 0.12, v: 0.28 });
+        noise({ d: 0.12, v: 0.13, type: "lowpass", f: 1500, f2: 300 });
+        chime([79, 86], 0.06, 0.05, 0.3);
+        break;
+      case "dig":
+        noise({ a: 0.02, d: 0.18, v: 0.22, f: 1000, f2: 520, q: 1.4 });
+        noise({ t: t + 0.13, a: 0.01, d: 0.12, v: 0.14, f: 800, q: 1.4 });
+        break;
+      case "terra":
+        tone({ f: 60, f2: 96, a: 0.05, d: 0.36, v: 0.36 });
+        noise({ a: 0.05, d: 0.36, v: 0.24, type: "lowpass", f: 420, f2: 800 });
+        break;
+      case "upgrade":
+        chime([69, 74, 78, 81], 0.06, 0.075, 0.4);
+        break;
+      case "evolve":
+        chime([62, 69, 74, 78, 81, 86, 90], 0.07, 0.075, 0.8);
+        noise({ a: 0.3, d: 0.6, v: 0.05, type: "highpass", f: 6000 });
+        break;
+      case "fall":
+        tone({ type: "triangle", f: 420, f2: 110, d: 0.5, v: 0.15 });
+        noise({ d: 0.24, v: 0.16, type: "lowpass", f: 900, f2: 200 });
+        break;
+      // Night songs
+      case "starfall":
+        tone({ f: 2400, f2: 330, a: 0.03, d: 0.85, v: 0.09 });
+        noise({ a: 0.4, d: 0.5, v: 0.11, f: 900, f2: 3600, q: 0.8 });
+        break;
+      case "starhit":
+        tone({ f: 110, f2: 28, d: 1, v: 0.7 });
+        noise({ d: 1, v: 0.45, type: "lowpass", f: 3200, f2: 110 });
+        chime([86, 93, 98], 0.05, 0.05, 0.9);
+        break;
+      case "rainsong":
+        noise({ a: 0.8, d: 4, v: 0.1, type: "highpass", f: 2600, q: 0.4 });
+        chime([74, 77, 81, 86], 0.14, 0.05, 1);
+        break;
+      case "lull":
+        for (const m of [50, 57, 62, 65, 69]) tone({ f: midiToHz(m) * 1.03, f2: midiToHz(m) * 0.97, a: 0.3, d: 2.4, v: 0.06 });
+        break;
+      case "relic":
+        chime([74, 81, 86, 89, 93], 0.075, 0.075, 1.1);
         break;
       case "star":
-        tone({ f: midiToHz(84 + (o.index ?? 0) * 4), d: 0.6, v: 0.14 });
-        tone({ f: midiToHz(96 + (o.index ?? 0) * 4), d: 0.3, v: 0.05 });
-        noise({ a: 0.05, d: 0.3, v: 0.05, type: "highpass", f: 7000 });
+        chime([81 + (o.index ?? 0) * 4, 88 + (o.index ?? 0) * 4], 0.05, 0.1, 0.8);
         break;
-      case "thunder":
-        noise({ a: 0.02, d: 2.4, v: 0.55, type: "lowpass", f: 900, f2: 60, q: 0.4 });
-        tone({ f: 55, f2: 30, a: 0.05, d: 1.8, v: 0.4 });
+      // Interface
+      case "click":
+        tone({ type: "triangle", f: 820, f2: 560, d: 0.04, v: 0.12 });
+        break;
+      case "select":
+        tone({ type: "triangle", f: 590, d: 0.06, v: 0.1 });
+        tone({ t: t + 0.045, type: "triangle", f: 880, d: 0.09, v: 0.06 });
+        break;
+      case "invalid":
+        tone({ type: "triangle", f: 196, d: 0.1, v: 0.1 });
+        tone({ t: t + 0.08, type: "triangle", f: 156, d: 0.14, v: 0.1 });
         break;
       default:
-        break;
+        if (import.meta.env?.DEV) console.warn("unknown sfx " + name);
     }
   }
 }
